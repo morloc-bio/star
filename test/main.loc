@@ -1,0 +1,58 @@
+--' The star test suite
+--'
+--' STAR on a synthetic genome with spliced genes. Junctions, mapped reads
+--' and transcript names are checked against what was simulated and against
+--' the BAM files (read by an independent decoder).
+module star.test (test)
+
+import root
+import root-py
+import star
+import unittest
+
+record Py => StarIndexOpts = "dict"
+record Py => StarOpts = "dict"
+record Py => StarRun = "dict"
+record Py => StarStats = "dict"
+
+source Py from "star-test.py"
+  ( "tmp_path" as tmpPath
+  , "write_inputs" as writeInputs
+  , "nfcore_sa_bases" as nfcoreSaBases
+  , "annotated_introns" as annotatedIntrons
+  , "junctions" as junctionsOf
+  , "bam_reads" as bamReads
+  , "read_text" as readText
+  )
+
+tmpPath :: Str -> <IO> Str
+writeInputs :: Int -> <IO> Str
+nfcoreSaBases :: Int -> Int
+annotatedIntrons :: [(Str, Int, Int)]
+junctionsOf :: Str -> <IO> [(Str, Int, Int)]
+bamReads :: Str -> <IO> (Int, [Str])
+readText :: Str -> <IO> Str
+
+testStar :: Results -> <IO> Results
+testStar s0 = do
+  d <- writeInputs 1
+  idx <- buildStarIndex {threads = 2} (d <> "/genome.fa") (d <> "/genes.gtf") (d <> "/index")
+  run <- alignStarPairs {threads = 2, gtf = d <> "/genes.gtf"} idx [d <> "/r_1.fq"] [d <> "/r_2.fq"] (d <> "/out/s1.")
+  st <- readText (.log run)
+  let stats = starStats st
+  js <- junctionsOf (.junctions run)
+  g <- bamReads (.genomeBam run)
+  t <- bamReads (.transcriptomeBam run)
+  ( testEqual "saIndexBases is nf-core's"
+      (map saIndexBases [5000, 120000, 12000000, 3000000000])
+      (map nfcoreSaBases [5000, 120000, 12000000, 3000000000])
+  . testEqual "every annotated intron is found spliced" js annotatedIntrons
+  . testEqual "every pair is an input read" (.inputReads stats) 3000
+  . testTrue "nearly all pairs map uniquely" (.uniquelyMapped stats >= 2900)
+  . testEqual "mapped pairs agree with the genome BAM" (.uniquelyMapped stats + .multiMapped stats) (.0 g)
+  . testEqual "the transcriptome BAM names the annotated transcripts" (.1 t) ["t1", "t2", "t3"]
+  . testTrue "spliced pairs are counted" (.splices stats > 0)
+  ) s0
+
+test :: <IO> Bool
+test = suiteE (groupE "STAR" testStar)

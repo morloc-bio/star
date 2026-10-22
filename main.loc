@@ -1,0 +1,125 @@
+--' STAR 2.7.11b, the spliced aligner of nf-core/rnaseq's default route
+--'
+--' Run as a program (STAR has no library interface): genome index
+--' construction with annotated junctions, and alignment of read pairs or
+--' single reads to the genome with projection onto annotated transcripts
+--' (`--quantMode TranscriptomeSAM`), with nf-core/rnaseq 3.27.0's
+--' star_salmon arguments. The alignments are left in STAR's BAM files;
+--' `Log.final.out` is parsed. `STAR` is found on the PATH (star-rust's
+--' tool-deps).
+--'
+--' Implementations: star-rust.
+module star
+  ( StarIndexOpts
+  , StarOpts
+  , StarRun
+  , StarStats
+  , saIndexBases
+  , buildStarIndex
+  , alignStarPairs
+  , alignStarReads
+  , starStats
+  )
+
+import root
+
+--' `--genomeSAindexNbases` as nf-core computes it
+--'
+--' min(14, round(log2(length) / 2 - 1)).
+saIndexBases ::
+  --' Total length of the genome
+  Int ->
+  Int
+
+--' Options of a STAR index build
+record StarIndexOpts where
+  --' Threads; 0 uses every core
+  threads :: Int
+
+--' Build a STAR index; returns its directory
+buildStarIndex ::
+  StarIndexOpts ->
+  --' Genome FASTA file
+  --' @check.path r
+  Str ->
+  --' GTF file of the annotated junctions
+  --' @check.path r
+  Str ->
+  --' Directory of the index
+  Str ->
+  <IO> Str
+
+--' Options of a STAR alignment
+record StarOpts where
+  --' Threads; 0 uses every core
+  threads :: Int
+  --' The GTF the index was built with (`--sjdbGTFfile`)
+  gtf :: Str
+
+--' What STAR wrote for one sample
+record StarRun where
+  --' Unsorted genome alignments
+  genomeBam :: Str
+  --' Alignments projected onto transcripts
+  --'
+  --' A read's records are adjacent.
+  transcriptomeBam :: Str
+  --' Splice junctions (`SJ.out.tab`)
+  junctions :: Str
+  --' `Log.final.out`
+  log :: Str
+
+--' Align read pairs with STAR
+--'
+--' Several runs are concatenated.
+alignStarPairs ::
+  StarOpts ->
+  --' Directory of the index
+  --' @check.path r
+  Str ->
+  --' First-mate FASTQ files
+  [Str] ->
+  --' Second-mate FASTQ files
+  [Str] ->
+  --' Prefix of the output files (STAR's `--outFileNamePrefix`)
+  Str ->
+  <IO> StarRun
+
+--' Align single-end reads with STAR
+--'
+--' Several runs are concatenated.
+alignStarReads ::
+  StarOpts ->
+  --' Directory of the index
+  --' @check.path r
+  Str ->
+  --' FASTQ files
+  [Str] ->
+  --' Prefix of the output files (STAR's `--outFileNamePrefix`)
+  Str ->
+  <IO> StarRun
+
+--' The numbers MultiQC and nf-core report from `Log.final.out`
+record StarStats where
+  --' Input reads
+  inputReads :: Int
+  --' Uniquely mapped reads
+  uniquelyMapped :: Int
+  --' Reads mapped to multiple loci
+  multiMapped :: Int
+  --' Reads mapped to too many loci
+  tooManyLoci :: Int
+  --' Reads unmapped as too short
+  unmappedTooShort :: Int
+  --' Reads unmapped for other reasons
+  unmappedOther :: Int
+  --' Splices
+  splices :: Int
+  --' Mismatch rate per base
+  mismatchRate :: Real
+
+--' Parse STAR's `Log.final.out`
+starStats ::
+  --' Text of `Log.final.out`
+  Str ->
+  StarStats

@@ -1,0 +1,11 @@
+name: star
+version: 0.1.0
+homepage: null
+synopsis: STAR spliced alignment
+description: STAR index construction and alignment with nf-core rnaseq arguments, and Log.final.out statistics.
+category: bioinformatics
+license: MIT
+author: "Zebulun Arendsee"
+maintainer: "z@morloc.io"
+github: null
+bug-reports: null
