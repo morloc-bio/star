@@ -130,3 +130,7 @@ def bam_reads(path):
 def read_text(path):
     with open(path) as f:
         return f.read()
+
+
+def is_absolute(p):
+    return os.path.isabs(p) and os.path.exists(p)

@@ -7,13 +7,8 @@ module star.test (test)
 
 import root
 import root-py
-import star
+import bio/star
 import unittest
-
-record Py => StarIndexOpts = "dict"
-record Py => StarOpts = "dict"
-record Py => StarRun = "dict"
-record Py => StarStats = "dict"
 
 source Py from "star-test.py"
   ( "tmp_path" as tmpPath
@@ -23,6 +18,7 @@ source Py from "star-test.py"
   , "junctions" as junctionsOf
   , "bam_reads" as bamReads
   , "read_text" as readText
+  , "is_absolute" as isAbsolute
   )
 
 tmpPath :: Str -> <IO> Str
@@ -32,6 +28,7 @@ annotatedIntrons :: [(Str, Int, Int)]
 junctionsOf :: Str -> <IO> [(Str, Int, Int)]
 bamReads :: Str -> <IO> (Int, [Str])
 readText :: Str -> <IO> Str
+isAbsolute :: Str -> <IO> Bool
 
 testStar :: Results -> <IO> Results
 testStar s0 = do
@@ -43,6 +40,8 @@ testStar s0 = do
   js <- junctionsOf (.junctions run)
   g <- bamReads (.genomeBam run)
   t <- bamReads (.transcriptomeBam run)
+  rel <- alignStarPairs {threads = 2, gtf = d <> "/genes.gtf"} idx [d <> "/r_1.fq"] [d <> "/r_2.fq"] "star-rel/s2."
+  relAbs <- isAbsolute (.log rel)
   ( testEqual "saIndexBases is nf-core's"
       (map saIndexBases [5000, 120000, 12000000, 3000000000])
       (map nfcoreSaBases [5000, 120000, 12000000, 3000000000])
@@ -52,6 +51,7 @@ testStar s0 = do
   . testEqual "mapped pairs agree with the genome BAM" (.uniquelyMapped stats + .multiMapped stats) (.0 g)
   . testEqual "the transcriptome BAM names the annotated transcripts" (.1 t) ["t1", "t2", "t3"]
   . testTrue "spliced pairs are counted" (.splices stats > 0)
+  . testTrue "a relative output prefix gives absolute paths" relAbs
   ) s0
 
 test :: <IO> Bool

@@ -1,4 +1,5 @@
 name: star
+library: bio
 version: 0.1.0
 homepage: null
 synopsis: STAR spliced alignment
